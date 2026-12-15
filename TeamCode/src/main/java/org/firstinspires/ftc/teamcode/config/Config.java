@@ -32,15 +32,15 @@ public final class Config {
     public static final String DRIVE_FRONT_RIGHT_DIRECTION = "";
     public static final String DRIVE_BACK_LEFT_DIRECTION = "";
     public static final String DRIVE_BACK_RIGHT_DIRECTION = "";
-    public static final String DRIVE_ZERO_POWER_BEHAVIOR = "";
-    public static final String INTAKE_DIRECTION = "";
-    public static final String INTAKE_ZERO_POWER_BEHAVIOR = "";
-    public static final String MID_TURN_DIRECTION = "";
-    public static final String MID_TURN_ZERO_POWER_BEHAVIOR = "";
-    public static final String SHOOTER_SMALL_DIRECTION = "";
-    public static final String SHOOTER_BIG_MOTOR_A_DIRECTION = "";
-    public static final String SHOOTER_BIG_MOTOR_B_DIRECTION = "";
-    public static final String SHOOTER_ZERO_POWER_BEHAVIOR = "";
+    public static final String DRIVE_ZERO_POWER_BEHAVIOR = "BRAKE";
+    public static final String INTAKE_DIRECTION = "FORWARD";
+    public static final String INTAKE_ZERO_POWER_BEHAVIOR = "BRAKE";
+    public static final String MID_TURN_DIRECTION = "FORWARD";
+    public static final String MID_TURN_ZERO_POWER_BEHAVIOR = "BRAKE";
+    public static final String SHOOTER_SMALL_DIRECTION = "FORWARD";
+    public static final String SHOOTER_BIG_MOTOR_A_DIRECTION = "FORWARD";
+    public static final String SHOOTER_BIG_MOTOR_B_DIRECTION = "FORWARD";
+    public static final String SHOOTER_ZERO_POWER_BEHAVIOR = "FLOAT";
 
     // =========================
     // Manual control

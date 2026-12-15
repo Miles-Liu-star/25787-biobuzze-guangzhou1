@@ -114,7 +114,7 @@ public class ShooterTest extends OpMode {
 
         lastStart = gamepad1.start;
 
-        intake.setPower(intakeRunning ? power : 0);
+        intake.setPower(intakeRunning ? 0.8 : 0);
 
         // =========================
         // Shooter 电机控制
@@ -196,22 +196,13 @@ public class ShooterTest extends OpMode {
 
     private void updateDirections() {
 
-        shooter0.setDirection(
-                reverse0
-                        ? DcMotor.Direction.REVERSE
-                        : DcMotor.Direction.FORWARD
+        shooter0.setDirection(DcMotor.Direction.FORWARD
         );
 
-        shooter1.setDirection(
-                reverse1
-                        ? DcMotor.Direction.REVERSE
-                        : DcMotor.Direction.FORWARD
+        shooter1.setDirection(DcMotor.Direction.FORWARD
         );
 
-        shooter2.setDirection(
-                reverse2
-                        ? DcMotor.Direction.REVERSE
-                        : DcMotor.Direction.FORWARD
+        shooter2.setDirection(DcMotor.Direction.FORWARD
         );
     }
 
