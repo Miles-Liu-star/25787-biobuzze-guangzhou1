@@ -4,10 +4,12 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import org.firstinspires.ftc.teamcode.subsystem.ShooterSubsystem;
 
 @TeleOp(name = "ShooterTest", group = "Test")
 public class ShooterTest extends OpMode {
 
+    private final ShooterSubsystem.FlywheelRpmFilter portOneFilter = new ShooterSubsystem.FlywheelRpmFilter();
     private DcMotorEx shooter0;
     private DcMotorEx shooter1;
     private DcMotorEx shooter2;
@@ -133,8 +135,7 @@ public class ShooterTest extends OpMode {
         // =========================
 
         double rpm0 = Math.abs(shooter0.getVelocity()) * 60.0 / TICKS_PER_REV;
-        double rpm1 = Math.abs(shooter1.getVelocity()) * 60.0 / TICKS_PER_REV;
-        double rpm2 = Math.abs(shooter2.getVelocity()) * 60.0 / TICKS_PER_REV;
+        double rpm1 = portOneFilter.update(Math.abs(shooter1.getVelocity()) * 60.0 / TICKS_PER_REV);
 
         // =========================
         // 遥测
@@ -169,7 +170,6 @@ public class ShooterTest extends OpMode {
         telemetry.addData("运行状态", run2 ? "运行中" : "已停止");
         telemetry.addData("旋转方向", reverse2 ? "反转" : "正转");
         telemetry.addData("当前功率", "%.2f", shooter2.getPower());
-        telemetry.addData("当前转速", "%.1f RPM", rpm2);
 
         telemetry.addLine("");
 
@@ -178,6 +178,7 @@ public class ShooterTest extends OpMode {
         telemetry.addData("运行状态", intakeRunning ? "运行中" : "已停止");
         telemetry.addData("旋转方向", "正转");
         telemetry.addData("当前功率", "%.2f", intake.getPower());
+        telemetry.addData("shooter1 rpm", rpm1);
 
         telemetry.addLine("");
 

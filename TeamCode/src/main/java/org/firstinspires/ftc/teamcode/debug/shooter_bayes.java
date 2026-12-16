@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
-import org.firstinspires.ftc.teamcode.config.Config;
 import org.firstinspires.ftc.teamcode.subsystem.ShooterSubsystem;
 
 /**
@@ -19,17 +18,27 @@ import org.firstinspires.ftc.teamcode.subsystem.ShooterSubsystem;
  */
 @TeleOp(name = "shooter_贝叶斯", group = "广州1 debug")
 public final class shooter_bayes extends LinearOpMode {
+    // 仅 debug 使用。以 28 ticks/rev、空载约 5600 RPM 直驱为初估，F ≈ 1 / 空载 RPM。
+    // 顺序 P、I、D、F。当前软件控制器积分上限默认仅 1 RPM·s。
+    private static final double[] SEED = {0.00020, 0.001, 0.0, 0.00018};
+    private static final double[] MIN = {0.00004, 0, 0, 0.00014};
+    private static final double[] MAX = {0.00055, 0.006, 0.0000005, 0.00024};
+    private static final int TRIALS = 16, VERIFY = 2;
+    private static final double TARGET_RPM = 2500, PRESPIN_RATIO = 0.80;
+    private static final double PRESPIN_SECONDS = 1.5, TEST_SECONDS = 2.4, COAST_SECONDS = 0.25;
+    private static final double HOLD_SECONDS = 0.25, TOLERANCE_RPM = 75, OVERSHOOT_RPM = 200;
+
     private ShooterSubsystem shooter;
     private ShooterSubsystem.Channel channel = ShooterSubsystem.Channel.SMALL;
 
     @Override
     public void runOpMode() throws InterruptedException {
-        shooter = new ShooterSubsystem(hardwareMap);
         selectChannelBeforeStart();
         telemetry.addLine("按 START 开始；B 可停止搜索");
         telemetry.update();
         waitForStart();
         if (isStopRequested()) return;
+        shooter = new ShooterSubsystem(hardwareMap);
 
         if (!shooter.configured(channel)) {
             telemetry.clearAll();
@@ -42,9 +51,12 @@ public final class shooter_bayes extends LinearOpMode {
         }
 
         try {
-            SearchReport report = new BayesianSearch(bounds(), trialCount(), verificationRounds())
-                    .run(shooter, channel, initialPidf(), this::runTrial,
+            SearchReport report = new BayesianSearch(new SearchBounds(MIN.clone(), MAX.clone()), TRIALS, VERIFY)
+                    .run(shooter, channel, SEED.clone(), this::runTrial,
                             () -> isStopRequested() || gamepad1.b);
+            shooter.stop();
+            if (cancelled()) return;
+            telemetry.setAutoClear(false);
             showFinalReport(report);
             while (opModeIsActive() && !gamepad1.b) {
                 telemetry.update();
@@ -67,47 +79,23 @@ public final class shooter_bayes extends LinearOpMode {
             telemetry.addLine("shooter PIDF 贝叶斯搜索");
             telemetry.addData("当前通道", channel == ShooterSubsystem.Channel.SMALL ? "小球（A）" : "大球（B）");
             telemetry.addLine("A 选择小球，B 选择大球，START 开始");
+            telemetry.addData("大球反馈", "1 口低通滤波");
+            telemetry.addData("测试目标", "%.0f RPM", TARGET_RPM);
+            if (channel == ShooterSubsystem.Channel.BIG) telemetry.addLine("请先确认同轴双电机实际转向匹配");
             telemetry.addLine("结果只显示在遥测，不保存到车内");
             telemetry.update();
             idle();
         }
     }
 
-    private double[] initialPidf() {
-        return shooter.pidf(channel);
-    }
-
-    private SearchBounds bounds() {
-        return new SearchBounds(
-                new double[]{
-                        Config.number(Config.BAYES_PIDF_P_MIN, 0.0),
-                        Config.number(Config.BAYES_PIDF_I_MIN, 0.0),
-                        Config.number(Config.BAYES_PIDF_D_MIN, 0.0),
-                        Config.number(Config.BAYES_PIDF_F_MIN, 0.0)},
-                new double[]{
-                        Config.number(Config.BAYES_PIDF_P_MAX, 0.005),
-                        Config.number(Config.BAYES_PIDF_I_MAX, 0.002),
-                        Config.number(Config.BAYES_PIDF_D_MAX, 0.0005),
-                        Config.number(Config.BAYES_PIDF_F_MAX, 0.001)});
-    }
-
-    private int trialCount() {
-        return Math.max(4, Config.integer(Config.BAYES_TRIAL_COUNT, 12));
-    }
-
-    private int verificationRounds() {
-        return Math.max(1, Config.integer(Config.BAYES_VERIFICATION_ROUNDS, 2));
-    }
-
     private TrialResult runTrial(double[] gains, boolean verification) throws InterruptedException {
-        double target = shooter.configuredTargetRpm(channel);
-        if (target <= 0.0) target = Config.number(Config.BAYES_TARGET_RPM, 2500.0);
-        double base = Math.max(200.0, Config.number(Config.BAYES_PRESPIN_RATIO, 0.78) * target);
-        double tolerance = Config.number(Config.BAYES_SETTLE_TOLERANCE_RPM, 100.0);
-        double preSpinSeconds = Math.max(0.20, Config.number(Config.BAYES_PRESPIN_SECONDS, 0.80));
-        double testSeconds = Math.max(1.2, Config.number(Config.BAYES_TRIAL_SECONDS, 2.5));
-        double coastSeconds = Math.max(0.10, Config.number(Config.BAYES_COAST_SECONDS, 0.30));
-        double maxOvershoot = Math.max(50.0, Config.number(Config.BAYES_MAX_OVERSHOOT_RPM, 350.0));
+        double target = TARGET_RPM;
+        double base = PRESPIN_RATIO * target;
+        double tolerance = TOLERANCE_RPM;
+        double preSpinSeconds = PRESPIN_SECONDS;
+        double testSeconds = TEST_SECONDS;
+        double coastSeconds = COAST_SECONDS;
+        double maxOvershoot = OVERSHOOT_RPM;
 
         shooter.stop(channel);
         shooter.setPidf(channel, gains);
@@ -171,8 +159,7 @@ public final class shooter_bayes extends LinearOpMode {
         double errorSum = 0.0;
         double errorTime = 0.0;
         double inBandTime = 0.0;
-        double settleHoldSeconds = Math.max(0.05,
-                Config.number(Config.BAYES_SETTLE_HOLD_SECONDS, 0.18));
+        double settleHoldSeconds = HOLD_SECONDS;
         double settlingTime = Double.POSITIVE_INFINITY;
         while (!cancelled() && elapsedSeconds(start) < seconds) {
             shooter.update();
@@ -192,6 +179,7 @@ public final class shooter_bayes extends LinearOpMode {
                     settlingTime = elapsedSeconds(start) - inBandTime;
                 }
             } else {
+                settlingTime = Double.POSITIVE_INFINITY;
                 inBandTime = 0.0;
             }
             telemetry.addData("阶段", "%s %.1f / %.1f s", phase, elapsedSeconds(start), seconds);
@@ -212,9 +200,14 @@ public final class shooter_bayes extends LinearOpMode {
         telemetry.clearAll();
         telemetry.addLine("shooter PIDF 贝叶斯搜索完成");
         telemetry.addData("通道", channel == ShooterSubsystem.Channel.SMALL ? "小球" : "大球");
+        if (channel == ShooterSubsystem.Channel.BIG) telemetry.addData("大球反馈", "1 口低通滤波");
+        if (report.verificationPassed != report.verificationRounds) {
+            telemetry.addData("复测未通过", "%d/%d，暂无推荐参数", report.verificationPassed, report.verificationRounds);
+            return;
+        }
         telemetry.addData("建议 PIDF", "P %.8f | I %.8f | D %.8f | F %.8f",
                 report.gains[0], report.gains[1], report.gains[2], report.gains[3]);
-        telemetry.addData("原 PIDF", "P %.8f | I %.8f | D %.8f | F %.8f",
+        telemetry.addData("搜索初值", "P %.8f | I %.8f | D %.8f | F %.8f",
                 report.initial[0], report.initial[1], report.initial[2], report.initial[3]);
         telemetry.addData("搜索", "%d 组，验证通过 %d/%d",
                 report.trialCount, report.verificationPassed, report.verificationRounds);
@@ -389,7 +382,7 @@ public final class shooter_bayes extends LinearOpMode {
             if (observations.size() < 5) {
                 double[] x = observations.get(0).x.clone();
                 int axis = (observations.size() - 1) % DIMENSIONS;
-                x[axis] = clamp01(x[axis] + (observations.size() % 2 == 0 ? 0.20 : -0.20));
+                x[axis] = clamp01(x[axis] + (x[axis] <= 0.5 ? 0.20 : -0.20));
                 if (distanceToObservations(x) > 0.04) return x;
             }
             GaussianProcess objective = GaussianProcess.fit(observations, false);

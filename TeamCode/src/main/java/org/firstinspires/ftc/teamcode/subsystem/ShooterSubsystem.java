@@ -11,7 +11,7 @@ import org.firstinspires.ftc.teamcode.config.Config;
  */
 public final class ShooterSubsystem {
     public enum Channel { SMALL, BIG }
-
+    private final FlywheelRpmFilter bigRpmFilter = new FlywheelRpmFilter();
     private final DcMotorEx smallMotor;
     private final DcMotorEx bigMotorA;
     private final DcMotorEx bigMotorB;
@@ -21,8 +21,8 @@ public final class ShooterSubsystem {
     private final double bigTicksPerRev;
     private final double outputMin;
     private final double outputMax;
-    private final double smallConfiguredTargetRpm;
-    private final double bigConfiguredTargetRpm;
+    private double smallConfiguredTargetRpm;
+    private double bigConfiguredTargetRpm;
 
     private double smallTargetRpm;
     private double bigTargetRpm;
@@ -87,6 +87,14 @@ public final class ShooterSubsystem {
         return channel == Channel.SMALL ? smallConfiguredTargetRpm : bigConfiguredTargetRpm;
     }
 
+    /** Updates the Config-derived setpoint used by setRunning for this OpMode. */
+    public void setConfiguredTargetRpm(Channel channel, double rpm) {
+        if (!Double.isFinite(rpm)) return;
+        double target = Math.max(0.0, rpm);
+        if (channel == Channel.SMALL) smallConfiguredTargetRpm = target;
+        else bigConfiguredTargetRpm = target;
+    }
+
     public double rpm(Channel channel) {
         return channel == Channel.SMALL ? smallRpm : bigRpm;
     }
@@ -113,7 +121,7 @@ public final class ShooterSubsystem {
         double dt = Math.max(0.001, Math.min(0.10, (now - lastUpdateNanos) * 1e-9));
         lastUpdateNanos = now;
         smallRpm = velocityRpm(smallMotor, smallTicksPerRev);
-        bigRpm = averageVelocityRpm(bigMotorA, bigMotorB, bigTicksPerRev);
+        bigRpm = bigRpmFilter.update(velocityRpm(bigMotorA, bigTicksPerRev));
         smallOutput = smallTargetRpm > 0.0
                 ? smallController.update(smallTargetRpm, smallRpm, dt, outputMin, outputMax) : 0.0;
         bigOutput = bigTargetRpm > 0.0
@@ -159,13 +167,28 @@ public final class ShooterSubsystem {
                 : Math.abs(motor.getVelocity()) * 60.0 / ticksPerRev;
     }
 
-    private static double averageVelocityRpm(DcMotorEx first, DcMotorEx second, double ticksPerRev) {
-        if (first == null || second == null || ticksPerRev <= 0.0) return 0.0;
-        return (Math.abs(first.getVelocity()) + Math.abs(second.getVelocity())) * 30.0 / ticksPerRev;
-    }
-
     private static void set(DcMotorEx motor, double power) {
         if (motor != null) motor.setPower(power);
+    }
+
+    /** First-order low-pass filter for the large flywheel encoder on port 1. */
+    public static final class FlywheelRpmFilter {
+        private static final double TIME_CONSTANT_SECONDS = 0.08;
+        private long lastSampleNanos;
+        private double rpm;
+
+        public double update(double rawRpm) {
+            long now = System.nanoTime();
+            if (lastSampleNanos == 0) {
+                rpm = rawRpm;
+            } else {
+                double dt = (now - lastSampleNanos) * 1e-9;
+                double alpha = -Math.expm1(-dt / TIME_CONSTANT_SECONDS);
+                rpm += alpha * (rawRpm - rpm);
+            }
+            lastSampleNanos = now;
+            return rpm;
+        }
     }
 
     private static final class PidfController {

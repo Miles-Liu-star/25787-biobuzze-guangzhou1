@@ -4,199 +4,85 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import org.firstinspires.ftc.teamcode.config.Config;
+import org.firstinspires.ftc.teamcode.subsystem.ShooterSubsystem;
 
 @TeleOp(name = "Shooter Intake only", group = "Test")
 public class Shoot_Intake_o extends OpMode {
-
-    private DcMotorEx shooter0;
-    private DcMotorEx shooter1;
-    private DcMotorEx shooter2;
+    private static final double RPM_STEP = 15.0;
+    private ShooterSubsystem shooter;
     private DcMotorEx intake;
-
-    // 飞轮运行状态
-    private boolean smallBallRunning = false;
-    private boolean largeBallRunning = false;
-
-    // Intake 状态
-    private boolean intakeRunning = false;
-
-    // 测试功率
-    private double power = 0.15;
-
-    // 编码器分辨率
-    private static final double TICKS_PER_REV = 28.0;
-
-    // 按键状态
-    private boolean lastY = false;
-    private boolean lastX = false;
-    private boolean lastStart = false;
-    private boolean lastUp = false;
-    private boolean lastDown = false;
+    private boolean smallBallRunning;
+    private boolean largeBallRunning;
+    private boolean intakeRunning;
+    private boolean lastY;
+    private boolean lastX;
+    private boolean lastStart;
+    private boolean lastUp;
+    private boolean lastDown;
 
     @Override
     public void init() {
-
-        shooter0 = hardwareMap.get(DcMotorEx.class, "0");
-        shooter1 = hardwareMap.get(DcMotorEx.class, "1");
-        shooter2 = hardwareMap.get(DcMotorEx.class, "2");
-        intake = hardwareMap.get(DcMotorEx.class, "3");
-
-        // 零功率行为
-        shooter0.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        shooter1.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        shooter2.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-
-        intake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-
-        // 运行模式
-        shooter0.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        shooter1.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        shooter2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        intake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-
-        // 所有电机方向固定为 FORWARD
-        shooter0.setDirection(DcMotor.Direction.FORWARD);
-        shooter1.setDirection(DcMotor.Direction.FORWARD);
-        shooter2.setDirection(DcMotor.Direction.FORWARD);
-        intake.setDirection(DcMotor.Direction.FORWARD);
-
-        telemetry.addLine("飞轮及 Intake 调试程序初始化完成");
+        shooter = new ShooterSubsystem(hardwareMap);
+        intake = Config.motor(hardwareMap, Config.INTAKE_MOTOR);
+        Config.configure(intake, Config.INTAKE_DIRECTION, Config.INTAKE_ZERO_POWER_BEHAVIOR,
+                DcMotor.ZeroPowerBehavior.BRAKE);
+        telemetry.addLine("G1 Y 小球开关 | X 大球开关 | START Intake 开关 | ↑/↓ 调目标 RPM");
         telemetry.update();
     }
 
     @Override
-    public void loop() {
-
-        // =========================
-        // 小球飞轮开关
-        // =========================
-
-        if (gamepad1.y && !lastY) {
-            smallBallRunning = !smallBallRunning;
-        }
-
+    public void start() {
         lastY = gamepad1.y;
-
-        // =========================
-        // 大球飞轮开关
-        // =========================
-
-        if (gamepad1.x && !lastX) {
-            largeBallRunning = !largeBallRunning;
-        }
-
         lastX = gamepad1.x;
-
-        // =========================
-        // 功率调整
-        // =========================
-
-        if (gamepad1.dpad_up && !lastUp) {
-            power += 0.05;
-        }
-
-        if (gamepad1.dpad_down && !lastDown) {
-            power -= 0.05;
-        }
-
-        power = Math.max(0, Math.min(0.8, power));
-
+        lastStart = gamepad1.start;
         lastUp = gamepad1.dpad_up;
         lastDown = gamepad1.dpad_down;
+    }
 
-        // =========================
-        // Intake 开关控制
-        // =========================
-
-        if (gamepad1.start && !lastStart) {
-            intakeRunning = !intakeRunning;
-        }
-
+    @Override
+    public void loop() {
+        if (gamepad1.y && !lastY) smallBallRunning = !smallBallRunning;
+        if (gamepad1.x && !lastX) largeBallRunning = !largeBallRunning;
+        if (gamepad1.start && !lastStart) intakeRunning = !intakeRunning;
+        lastY = gamepad1.y;
+        lastX = gamepad1.x;
         lastStart = gamepad1.start;
 
-        intake.setPower(intakeRunning ? 0.8 : 0);
+        boolean up = gamepad1.dpad_up;
+        boolean down = gamepad1.dpad_down;
+        boolean increase = up && !lastUp;
+        boolean decrease = down && !lastDown;
+        lastUp = up;
+        lastDown = down;
+        if (increase != decrease) {
+            double step = increase ? RPM_STEP : -RPM_STEP;
+            for (ShooterSubsystem.Channel channel : ShooterSubsystem.Channel.values()) {
+                shooter.setConfiguredTargetRpm(channel, shooter.configuredTargetRpm(channel) + step);
+            }
+        }
 
-        // =========================
-        // Shooter 电机控制
-        // =========================
+        shooter.setRunning(ShooterSubsystem.Channel.SMALL, smallBallRunning);
+        shooter.setRunning(ShooterSubsystem.Channel.BIG, largeBallRunning);
+        shooter.update();
 
-        shooter0.setPower(smallBallRunning ? power : 0);
-
-        shooter1.setPower(largeBallRunning ? power : 0);
-        shooter2.setPower(largeBallRunning ? power : 0);
-
-        // =========================
-        // 获取转速
-        // =========================
-
-        double rpm0 = Math.abs(shooter0.getVelocity()) * 60.0 / TICKS_PER_REV;
-        double rpm1 = Math.abs(shooter1.getVelocity()) * 60.0 / TICKS_PER_REV;
-        double rpm2 = Math.abs(shooter2.getVelocity()) * 60.0 / TICKS_PER_REV;
-
-        // =========================
-        // 遥测
-        // =========================
-
-        telemetry.addLine("========== 飞轮调试 ==========");
-
-        telemetry.addData("统一测试功率", "%.2f", power);
-
-        telemetry.addLine("");
-
-        telemetry.addLine("========== 小球飞轮 0 ==========");
-        telemetry.addData("启动按键", "Y");
-        telemetry.addData("运行状态", smallBallRunning ? "运行中" : "已停止");
-        telemetry.addData("旋转方向", "FORWARD");
-        telemetry.addData("当前功率", "%.2f", shooter0.getPower());
-        telemetry.addData("当前转速", "%.1f RPM", rpm0);
-
-        telemetry.addLine("");
-
-        telemetry.addLine("========== 大球飞轮 1 ==========");
-        telemetry.addData("启动按键", "X");
-        telemetry.addData("运行状态", largeBallRunning ? "运行中" : "已停止");
-        telemetry.addData("旋转方向", "FORWARD");
-        telemetry.addData("当前功率", "%.2f", shooter1.getPower());
-        telemetry.addData("当前转速", "%.1f RPM", rpm1);
-
-        telemetry.addLine("");
-
-        telemetry.addLine("========== 大球飞轮 2 ==========");
-        telemetry.addData("启动按键", "X");
-        telemetry.addData("运行状态", largeBallRunning ? "运行中" : "已停止");
-        telemetry.addData("旋转方向", "FORWARD");
-        telemetry.addData("当前功率", "%.2f", shooter2.getPower());
-        telemetry.addData("当前转速", "%.1f RPM", rpm2);
-
-        telemetry.addLine("");
-
-        telemetry.addLine("========== Intake 电机 3 ==========");
-        telemetry.addData("控制按键", "START");
-        telemetry.addData("运行状态", intakeRunning ? "运行中" : "已停止");
-        telemetry.addData("旋转方向", "FORWARD");
-        telemetry.addData("当前功率", "%.2f", intake.getPower());
-
-        telemetry.addLine("");
-
-        telemetry.addLine("========== 按键说明 ==========");
-        telemetry.addData("Y", "小球飞轮开关");
-        telemetry.addData("X", "大球双飞轮同步开关");
-        telemetry.addData("START", "Intake 开关");
-        telemetry.addData("↑ / ↓", "调整统一测试功率");
-
+        if (intake != null) {
+            intake.setPower(intakeRunning ? Config.number(Config.INTAKE_POWER, 0.8) : 0.0);
+            telemetry.addData("Intake 功率", "%.2f", intake.getPower());
+        } else {
+            telemetry.addData("Intake", "未配置");
+        }
+        shooter.addTelemetry(this);
+        telemetry.addData("小球 / 大球设定", "%.0f / %.0f RPM",
+                shooter.configuredTargetRpm(ShooterSubsystem.Channel.SMALL),
+                shooter.configuredTargetRpm(ShooterSubsystem.Channel.BIG));
+        telemetry.addLine("G1 Y 小球开关 | X 大球开关 | START Intake 开关 | ↑/↓ 调目标 RPM");
         telemetry.update();
     }
 
     @Override
     public void stop() {
-
-        shooter0.setPower(0);
-        shooter1.setPower(0);
-        shooter2.setPower(0);
-        intake.setPower(0);
-
-        smallBallRunning = false;
-        largeBallRunning = false;
-        intakeRunning = false;
+        if (shooter != null) shooter.stop();
+        if (intake != null) intake.setPower(0.0);
     }
 }
