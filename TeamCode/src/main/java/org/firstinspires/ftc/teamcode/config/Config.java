@@ -7,8 +7,7 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 
 /**
  * 广州1比赛配置入口。
- *
- * 先只填写这里的字符串，其他程序不要直接写硬件名、方向、功率或 PIDF 参数。
+ * 只填写这里的字符串，其他程序不要直接写硬件名、方向、功率或 PIDF 参数。
  * 数值配置为空时使用调用处给出的安全默认值；硬件名为空时对应硬件保持不可用。
  */
 public final class Config {
@@ -24,6 +23,14 @@ public final class Config {
     public static final String SHOOTER_SMALL_MOTOR = "0";
     public static final String SHOOTER_BIG_MOTOR_A = "1";
     public static final String SHOOTER_BIG_MOTOR_B = "2";
+
+    // Pinpoint：全部填好后启用。方向填写 FORWARD 或 REVERSED。
+    public static final String PINPOINT = "";
+    public static final String PINPOINT_X_OFFSET_MM = "";
+    public static final String PINPOINT_Y_OFFSET_MM = "";
+    public static final String PINPOINT_TICKS_PER_MM = "";
+    public static final String PINPOINT_X_DIRECTION = "";
+    public static final String PINPOINT_Y_DIRECTION = "";
 
     // =========================
     // Motor directions and zero-power behavior

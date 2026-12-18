@@ -57,7 +57,7 @@ public final class DriveSubsystem {
     }
 
     public void addTelemetry(com.qualcomm.robotcore.eventloop.opmode.OpMode opMode) {
-        opMode.telemetry.addData("底盘", configured() ? "已配置 · 无头/车身坐标" : "未配置完整");
+        opMode.telemetry.addData("底盘", configured() ? "已配置" : "未配置完整");
     }
 
     public void stop() {
