@@ -21,15 +21,19 @@ public final class Drive_Pinpoint_o extends LinearOpMode {
         }
 
         GoBildaPinpointDriver counters = null;
+        boolean lastA = gamepad1.a;
         telemetry.setMsTransmissionInterval(100);
         try {
             while (!isStopRequested()) {
                 boolean running = isStarted();
                 boolean slow = gamepad1.left_trigger > 0.10;
+                boolean a = gamepad1.a;
                 if (running && drive != null && drive.configured()) {
+                    if (a && !lastA) drive.resetHeading();
                     drive.drive(-gamepad1.left_stick_y, gamepad1.left_stick_x,
                             gamepad1.right_stick_x, slow);
                 }
+                lastA = a;
 
                 pinpoint.update();
                 telemetry.addData("阶段", running ? "运行" : "初始化 ");
@@ -51,11 +55,8 @@ public final class Drive_Pinpoint_o extends LinearOpMode {
                 } else {
                     drive.addTelemetry(this);
                 }
-                if (drive == null || !drive.configured()) {
-                    telemetry.addLine("底盘已禁用，请检查四个电机名称");
-                } else {
+                if (drive != null && drive.configured()) {
                     telemetry.addData("G1", "左摇杆平移 | 右摇杆旋转 | LT 慢速");
-                    telemetry.addData("模式", !running ? "等待启动" : slow ? "慢速" : "正常");
                 }
                 telemetry.update();
                 idle();

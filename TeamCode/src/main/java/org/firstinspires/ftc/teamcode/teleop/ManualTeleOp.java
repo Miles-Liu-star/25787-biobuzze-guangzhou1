@@ -24,6 +24,7 @@ public final class ManualTeleOp extends LinearOpMode {
                 DcMotor.ZeroPowerBehavior.BRAKE);
 
         telemetry.addLine("广州1 手动无头程序");
+        drive.addTelemetry(this);
         pinpoint.addTelemetry(this);
         telemetry.addLine("底盘：G1 左摇杆平移，G1 右摇杆旋转，G1 左扳机慢速");
         telemetry.addLine("机构：Intake + mid_turn G2 LT/↑ 正转，RT/↓ 反转");
@@ -35,9 +36,13 @@ public final class ManualTeleOp extends LinearOpMode {
         boolean largeBallRunning = false;
         boolean lastY = gamepad2.y;
         boolean lastX = gamepad2.x;
+        boolean lastA = gamepad1.a;
         try {
             while (opModeIsActive()) {
                 boolean slowMode = gamepad1.left_trigger > 0.10;
+                boolean a = gamepad1.a;
+                if (a && !lastA) drive.resetHeading();
+                lastA = a;
                 drive.drive(-gamepad1.left_stick_y, gamepad1.left_stick_x,
                         gamepad1.right_stick_x, slowMode);
 
